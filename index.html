@@ -1,0 +1,516 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="长图分割">
+<meta name="theme-color" content="#0a0a0b">
+<title>小红书长图分割器</title>
+<link rel="manifest" href="data:application/json;base64,eyJuYW1lIjoi5bCP57qi5Lmm6ZW/5Zu+5YiG5Ymy5ZmoIiwic2hvcnRfbmFtZSI6IumVv+WbvuWIhuWJsiIsInN0YXJ0X3VybCI6Ii4iLCJkaXNwbGF5Ijoic3RhbmRhbG9uZSIsImJhY2tncm91bmRfY29sb3IiOiIjMGEwYTBiIiwidGhlbWVfY29sb3IiOiIjMGEwYTBiIn0=">
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { 
+    height: 100%; 
+    background: #0a0a0b; 
+    color: #e8e6e1;
+    font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Helvetica Neue', sans-serif;
+    -webkit-tap-highlight-color: transparent;
+    -webkit-text-size-adjust: 100%;
+    overscroll-behavior: none;
+  }
+  body { padding: 0 0 80px 0; min-height: 100vh; }
+
+  /* Header */
+  .header {
+    padding: max(env(safe-area-inset-top), 16px) 20px 14px;
+    border-bottom: 1px solid rgba(255,255,255,0.06);
+    background: linear-gradient(180deg, #111113, #0a0a0b);
+    position: sticky; top: 0; z-index: 100;
+    -webkit-backdrop-filter: blur(20px);
+    backdrop-filter: blur(20px);
+    display: flex; align-items: center; gap: 10px;
+  }
+  .logo {
+    width: 32px; height: 32px; border-radius: 8px;
+    background: linear-gradient(135deg, #ff2442, #ff6b81);
+    display: flex; align-items: center; justify-content: center;
+    font-size: 16px; color: #fff; flex-shrink: 0;
+  }
+  .header-title { font-size: 17px; font-weight: 700; letter-spacing: -0.3px; }
+  .header-sub { font-size: 11px; color: #666; margin-top: 1px; }
+
+  .content { padding: 16px; }
+
+  /* Drop zone */
+  .dropzone {
+    border: 2px dashed rgba(255,36,66,0.3);
+    border-radius: 16px; padding: 48px 24px;
+    text-align: center; cursor: pointer;
+    background: rgba(255,36,66,0.03);
+    transition: border-color 0.2s;
+  }
+  .dropzone:active { border-color: rgba(255,36,66,0.6); }
+  .dropzone-icon { font-size: 48px; margin-bottom: 12px; line-height: 1; }
+  .dropzone-text { font-size: 16px; font-weight: 600; margin-bottom: 6px; }
+  .dropzone-hint { font-size: 13px; color: #666; }
+
+  /* Panel */
+  .panel {
+    background: rgba(255,255,255,0.03);
+    border-radius: 14px; padding: 14px 16px;
+    margin-bottom: 14px;
+    border: 1px solid rgba(255,255,255,0.06);
+  }
+  .panel-top { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; }
+  .panel-info { font-size: 13px; color: #999; }
+  .panel-info span { margin-left: 6px; color: #555; }
+  .btn-reset {
+    background: rgba(255,255,255,0.06); border: none;
+    color: #ff6b81; font-size: 13px;
+    padding: 4px 12px; border-radius: 8px; cursor: pointer;
+  }
+
+  .slider-row { margin-bottom: 10px; }
+  .slider-label { display: flex; justify-content: space-between; font-size: 13px; margin-bottom: 6px; }
+  .slider-label-key { color: #999; }
+  .slider-label-val { color: #ff6b81; font-weight: 600; font-variant-numeric: tabular-nums; }
+  input[type="range"] { width: 100%; accent-color: #ff2442; height: 4px; }
+
+  .color-row { display: flex; align-items: center; gap: 10px; }
+  .color-row-label { font-size: 13px; color: #999; }
+  .color-options { display: flex; gap: 6px; }
+  .color-dot {
+    width: 24px; height: 24px; border-radius: 6px;
+    border: 2px solid rgba(255,255,255,0.15);
+    cursor: pointer; transition: border-color 0.15s;
+  }
+  .color-dot.active { border-color: #ff2442; }
+  input[type="color"] {
+    width: 24px; height: 24px; border: none; padding: 0;
+    border-radius: 6px; cursor: pointer; background: transparent;
+  }
+
+  /* Banner */
+  .banner {
+    background: rgba(255,180,0,0.06);
+    border-radius: 10px; padding: 10px 14px;
+    margin-bottom: 14px; display: flex;
+    align-items: center; gap: 8px;
+    border: 1px solid rgba(255,180,0,0.1);
+    font-size: 13px; color: #b89a3c; line-height: 1.5;
+  }
+  .banner strong { font-weight: 700; }
+
+  .result-title { font-size: 14px; font-weight: 600; margin-bottom: 14px; }
+  .result-title em { color: #ff2442; font-style: normal; }
+
+  /* Grid */
+  .grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+    gap: 10px;
+  }
+  .card {
+    position: relative; border-radius: 10px;
+    overflow: hidden; background: #161618;
+    cursor: pointer; border: 1px solid rgba(255,255,255,0.06);
+    -webkit-tap-highlight-color: rgba(255,36,66,0.15);
+  }
+  .card-inner { aspect-ratio: 3/4; position: relative; }
+  .card-inner img { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .badge {
+    position: absolute; top: 6px; left: 6px;
+    background: rgba(0,0,0,0.65);
+    -webkit-backdrop-filter: blur(8px);
+    backdrop-filter: blur(8px);
+    color: #fff; font-size: 11px; font-weight: 700;
+    padding: 2px 8px; border-radius: 6px;
+  }
+  .badge-partial {
+    position: absolute; bottom: 6px; right: 6px;
+    background: rgba(255,180,0,0.8); color: #000;
+    font-size: 10px; font-weight: 600;
+    padding: 1px 6px; border-radius: 4px;
+  }
+  .tap-hint {
+    position: absolute; bottom: 6px; left: 6px;
+    color: rgba(255,255,255,0.4); font-size: 10px;
+  }
+
+  /* Full viewer */
+  .viewer {
+    position: fixed; inset: 0; z-index: 9999;
+    background: #000; display: flex; flex-direction: column;
+  }
+  .viewer-top {
+    display: flex; justify-content: space-between; align-items: center;
+    padding: max(env(safe-area-inset-top),12px) 16px 12px;
+    flex-shrink: 0;
+  }
+  .viewer-counter {
+    color: #888; font-size: 14px; font-weight: 700;
+    font-variant-numeric: tabular-nums;
+  }
+  .viewer-body {
+    flex: 1; overflow: auto; -webkit-overflow-scrolling: touch;
+    display: flex; align-items: center; justify-content: center;
+    padding: 8px 16px;
+  }
+  .viewer-body img {
+    max-width: 100%; max-height: 100%;
+    border-radius: 6px; object-fit: contain;
+    -webkit-touch-callout: default !important;
+    -webkit-user-select: auto !important;
+    user-select: auto !important;
+  }
+  .viewer-hint {
+    text-align: center; padding: 10px 16px 6px; flex-shrink: 0;
+  }
+  .viewer-hint-pill {
+    background: rgba(255,255,255,0.07);
+    display: inline-block; padding: 7px 18px;
+    border-radius: 20px; font-size: 13px; color: #aaa;
+  }
+  .viewer-nav {
+    display: flex; justify-content: center; gap: 10px;
+    padding: 10px 20px max(env(safe-area-inset-bottom),16px);
+    flex-shrink: 0;
+  }
+  .pill-btn {
+    background: rgba(255,255,255,0.1); border: none;
+    color: #fff; font-size: 15px; padding: 6px 16px;
+    border-radius: 20px; cursor: pointer;
+  }
+  .nav-btn {
+    flex: 1; max-width: 160px; padding: 11px 0;
+    border-radius: 12px; border: none;
+    font-size: 15px; font-weight: 600; cursor: pointer;
+    color: #fff; transition: opacity 0.15s;
+  }
+  .nav-btn:disabled { background: rgba(255,255,255,0.03) !important; color: #333 !important; box-shadow: none !important; }
+  .nav-btn.prev { background: rgba(255,255,255,0.1); }
+  .nav-btn.next { background: linear-gradient(135deg, #ff2442, #ff4d6a); box-shadow: 0 4px 16px rgba(255,36,66,0.35); }
+
+  /* Toast */
+  .toast {
+    position: fixed; top: 80px; left: 50%; transform: translateX(-50%);
+    background: rgba(40,40,40,0.95);
+    -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px);
+    color: #fff; padding: 10px 24px; border-radius: 20px;
+    font-size: 14px; font-weight: 500; z-index: 10000;
+    box-shadow: 0 4px 20px rgba(0,0,0,0.4);
+    animation: fadeInOut 2.2s ease;
+  }
+  @keyframes fadeInOut {
+    0% { opacity: 0; transform: translateX(-50%) translateY(-8px); }
+    12% { opacity: 1; transform: translateX(-50%) translateY(0); }
+    80% { opacity: 1; }
+    100% { opacity: 0; }
+  }
+
+  /* Tips */
+  .tips {
+    margin-top: 24px; padding: 16px;
+    background: rgba(255,255,255,0.02);
+    border-radius: 14px; border: 1px solid rgba(255,255,255,0.04);
+  }
+  .tips-title { font-size: 13px; font-weight: 600; margin-bottom: 10px; color: #999; }
+  .tips-list { font-size: 13px; line-height: 1.8; color: #666; }
+  .tips-note {
+    margin-top: 12px; padding: 10px 12px;
+    background: rgba(255,180,0,0.06); border-radius: 8px;
+    font-size: 12px; color: #b89a3c; line-height: 1.6;
+  }
+
+  .hidden { display: none; }
+</style>
+</head>
+<body>
+
+<div class="header">
+  <div class="logo">✂</div>
+  <div>
+    <div class="header-title">小红书长图分割器</div>
+    <div class="header-sub">3:4 比例 · 自动重叠 · 长按保存</div>
+  </div>
+</div>
+
+<div class="content">
+  <!-- Upload -->
+  <div id="dropzone" class="dropzone">
+    <div class="dropzone-icon">📱</div>
+    <div class="dropzone-text">点击选择长截图</div>
+    <div class="dropzone-hint">支持拖拽 / 粘贴 · PNG / JPG</div>
+  </div>
+  <input type="file" id="fileInput" accept="image/*" style="display:none">
+
+  <!-- Settings -->
+  <div id="settings" class="panel hidden">
+    <div class="panel-top">
+      <div class="panel-info" id="imgInfo"></div>
+      <button class="btn-reset" id="btnReset">换一张</button>
+    </div>
+    <div class="slider-row">
+      <div class="slider-label">
+        <span class="slider-label-key">重叠率</span>
+        <span class="slider-label-val" id="overlapVal">10%</span>
+      </div>
+      <input type="range" id="overlapSlider" min="0" max="30" value="10">
+    </div>
+    <div class="color-row">
+      <span class="color-row-label">末尾填充</span>
+      <div class="color-options" id="colorOptions">
+        <div class="color-dot active" data-color="#ffffff" style="background:#ffffff"></div>
+        <div class="color-dot" data-color="#000000" style="background:#000000"></div>
+        <div class="color-dot" data-color="#f5f5f5" style="background:#f5f5f5"></div>
+        <input type="color" id="customColor" value="#ffffff">
+      </div>
+    </div>
+  </div>
+
+  <!-- Results -->
+  <div id="results" class="hidden">
+    <div class="banner">
+      <span style="font-size:18px;line-height:1">💡</span>
+      <span>点击图片打开大图，<strong>长按图片</strong>选择「添加到照片」即可保存</span>
+    </div>
+    <div class="result-title" id="resultTitle"></div>
+    <div class="grid" id="grid"></div>
+  </div>
+
+  <!-- Tips -->
+  <div id="tips" class="tips">
+    <div class="tips-title">使用说明</div>
+    <div class="tips-list">
+      <div>1. 选择或粘贴长截图</div>
+      <div>2. 自动按 3:4 比例分割，相邻重叠 10%</div>
+      <div>3. 点击每张图 → 长按 → 「添加到照片」</div>
+      <div>4. 打开小红书，按顺序选图发布</div>
+    </div>
+    <div class="tips-note">💡 重叠设计让读者滑动时内容连贯不跳跃，10% 是小红书最佳实践值</div>
+  </div>
+</div>
+
+<!-- Full viewer -->
+<div id="viewer" class="viewer hidden">
+  <div class="viewer-top">
+    <button class="pill-btn" id="btnClose">✕ 关闭</button>
+    <span class="viewer-counter" id="viewerCounter"></span>
+    <div style="width:72px"></div>
+  </div>
+  <div class="viewer-body">
+    <img id="viewerImg" src="" alt="">
+  </div>
+  <div class="viewer-hint">
+    <div class="viewer-hint-pill">👆 长按上方图片 →「添加到照片」</div>
+  </div>
+  <div class="viewer-nav">
+    <button class="nav-btn prev" id="btnPrev">‹ 上一张</button>
+    <button class="nav-btn next" id="btnNext">下一张 ›</button>
+  </div>
+</div>
+
+<script>
+(function() {
+  const RATIO = 3 / 4;
+  let imgDataUrl = null;
+  let imgW = 0, imgH = 0;
+  let slices = [];
+  let viewIdx = -1;
+  let overlapPct = 10;
+  let bgColor = '#ffffff';
+
+  const $ = id => document.getElementById(id);
+
+  // Elements
+  const dropzone = $('dropzone');
+  const fileInput = $('fileInput');
+  const settings = $('settings');
+  const imgInfo = $('imgInfo');
+  const overlapSlider = $('overlapSlider');
+  const overlapVal = $('overlapVal');
+  const results = $('results');
+  const grid = $('grid');
+  const resultTitle = $('resultTitle');
+  const tips = $('tips');
+  const viewer = $('viewer');
+  const viewerImg = $('viewerImg');
+  const viewerCounter = $('viewerCounter');
+  const btnClose = $('btnClose');
+  const btnPrev = $('btnPrev');
+  const btnNext = $('btnNext');
+  const btnReset = $('btnReset');
+  const colorOptions = $('colorOptions');
+  const customColor = $('customColor');
+
+  function showToast(msg) {
+    const existing = document.querySelector('.toast');
+    if (existing) existing.remove();
+    const el = document.createElement('div');
+    el.className = 'toast';
+    el.textContent = msg;
+    document.body.appendChild(el);
+    setTimeout(() => el.remove(), 2400);
+  }
+
+  function processImage() {
+    if (!imgDataUrl) return;
+    const img = new Image();
+    img.onload = () => {
+      imgW = img.naturalWidth;
+      imgH = img.naturalHeight;
+      const ratioStr = (imgH / imgW).toFixed(1);
+      imgInfo.innerHTML = `原图 ${imgW}×${imgH} <span>(长宽比 ${ratioStr}:1)</span>`;
+
+      const sliceH = Math.round(imgW / RATIO);
+      const step = Math.round(sliceH * (1 - overlapPct / 100));
+      slices = [];
+      let y = 0, idx = 0;
+
+      while (y < imgH) {
+        const currentH = Math.min(sliceH, imgH - y);
+        if (idx > 0 && currentH < sliceH * 0.2) break;
+
+        const c = document.createElement('canvas');
+        c.width = imgW; c.height = sliceH;
+        const ctx = c.getContext('2d');
+        ctx.fillStyle = bgColor;
+        ctx.fillRect(0, 0, imgW, sliceH);
+        const drawY = currentH < sliceH ? Math.round((sliceH - currentH) / 2) : 0;
+        ctx.drawImage(img, 0, y, imgW, currentH, 0, drawY, imgW, currentH);
+
+        slices.push({
+          idx: idx + 1,
+          dataUrl: c.toDataURL('image/png'),
+          isPartial: currentH < sliceH
+        });
+        y += step;
+        idx++;
+      }
+
+      renderResults();
+    };
+    img.src = imgDataUrl;
+  }
+
+  function renderResults() {
+    grid.innerHTML = '';
+    const total = slices.length;
+    resultTitle.innerHTML = `分割完成 · 共 <em>${total}</em> 张`;
+    slices.forEach((s, i) => {
+      const card = document.createElement('div');
+      card.className = 'card';
+      card.innerHTML = `
+        <div class="card-inner">
+          <img src="${s.dataUrl}" alt="第${s.idx}张">
+          <div class="badge">${s.idx}/${total}</div>
+          ${s.isPartial ? '<div class="badge-partial">填充</div>' : ''}
+          <div class="tap-hint">点击查看</div>
+        </div>`;
+      card.addEventListener('click', () => openViewer(i));
+      grid.appendChild(card);
+    });
+    settings.classList.remove('hidden');
+    results.classList.remove('hidden');
+    tips.classList.add('hidden');
+    dropzone.classList.add('hidden');
+  }
+
+  function handleFile(file) {
+    if (!file || !file.type.startsWith('image/')) return;
+    const reader = new FileReader();
+    reader.onload = e => {
+      imgDataUrl = e.target.result;
+      processImage();
+    };
+    reader.readAsDataURL(file);
+  }
+
+  // Upload triggers
+  dropzone.addEventListener('click', () => fileInput.click());
+  dropzone.addEventListener('dragover', e => e.preventDefault());
+  dropzone.addEventListener('drop', e => { e.preventDefault(); handleFile(e.dataTransfer?.files?.[0]); });
+  fileInput.addEventListener('change', e => handleFile(e.target.files?.[0]));
+  document.addEventListener('paste', e => {
+    const items = e.clipboardData?.items;
+    if (!items) return;
+    for (const item of items) {
+      if (item.type.startsWith('image/')) { handleFile(item.getAsFile()); break; }
+    }
+  });
+
+  // Reset
+  btnReset.addEventListener('click', () => {
+    imgDataUrl = null; slices = []; viewIdx = -1;
+    fileInput.value = '';
+    settings.classList.add('hidden');
+    results.classList.add('hidden');
+    tips.classList.remove('hidden');
+    dropzone.classList.remove('hidden');
+    grid.innerHTML = '';
+  });
+
+  // Overlap
+  overlapSlider.addEventListener('input', e => {
+    overlapPct = parseInt(e.target.value);
+    overlapVal.textContent = overlapPct + '%';
+    processImage();
+  });
+
+  // Color
+  colorOptions.addEventListener('click', e => {
+    const dot = e.target.closest('.color-dot');
+    if (!dot) return;
+    bgColor = dot.dataset.color;
+    colorOptions.querySelectorAll('.color-dot').forEach(d => d.classList.remove('active'));
+    dot.classList.add('active');
+    processImage();
+  });
+  customColor.addEventListener('input', e => {
+    bgColor = e.target.value;
+    colorOptions.querySelectorAll('.color-dot').forEach(d => d.classList.remove('active'));
+    processImage();
+  });
+
+  // Viewer
+  function openViewer(idx) {
+    viewIdx = idx;
+    updateViewer();
+    viewer.classList.remove('hidden');
+    document.body.style.overflow = 'hidden';
+  }
+  function closeViewer() {
+    viewer.classList.add('hidden');
+    document.body.style.overflow = '';
+    viewIdx = -1;
+  }
+  function updateViewer() {
+    if (viewIdx < 0 || viewIdx >= slices.length) return;
+    const s = slices[viewIdx];
+    viewerImg.src = s.dataUrl;
+    viewerImg.alt = `第${s.idx}张`;
+    viewerCounter.textContent = `${s.idx} / ${slices.length}`;
+    btnPrev.disabled = viewIdx <= 0;
+    btnNext.disabled = viewIdx >= slices.length - 1;
+  }
+
+  btnClose.addEventListener('click', closeViewer);
+  btnPrev.addEventListener('click', () => { if (viewIdx > 0) { viewIdx--; updateViewer(); } });
+  btnNext.addEventListener('click', () => { if (viewIdx < slices.length - 1) { viewIdx++; updateViewer(); } });
+
+  // Swipe gesture in viewer
+  let touchStartX = 0;
+  viewer.addEventListener('touchstart', e => { touchStartX = e.touches[0].clientX; }, { passive: true });
+  viewer.addEventListener('touchend', e => {
+    const dx = e.changedTouches[0].clientX - touchStartX;
+    if (Math.abs(dx) > 60) {
+      if (dx < 0 && viewIdx < slices.length - 1) { viewIdx++; updateViewer(); }
+      else if (dx > 0 && viewIdx > 0) { viewIdx--; updateViewer(); }
+    }
+  }, { passive: true });
+})();
+</script>
+</body>
+</html>
